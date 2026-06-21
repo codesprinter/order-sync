@@ -1,5 +1,9 @@
-import { Activity, Database, Link2, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { Activity, Database, Link2, LogOut, ShieldCheck } from "lucide-react";
 import { SYNC_STATUSES } from "@order-sync/shared";
+import { LoginPage } from "./components/LoginPage";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 const statusRows = SYNC_STATUSES.map((status, index) => ({
   id: status,
@@ -8,6 +12,64 @@ const statusRows = SYNC_STATUSES.map((status, index) => ({
 }));
 
 export function App() {
+  const [connectionStatus, setConnectionStatus] = useState(
+    isSupabaseConfigured ? "Checking session" : "Missing env values"
+  );
+  const [session, setSession] = useState<Session | null>(null);
+  const [isSessionLoading, setIsSessionLoading] = useState(isSupabaseConfigured);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function checkSupabaseConnection() {
+      if (!supabase) {
+        setIsSessionLoading(false);
+        return;
+      }
+
+      const { data, error } = await supabase.auth.getSession();
+
+      if (isMounted) {
+        setSession(data.session);
+        setConnectionStatus(error ? "Connection error" : "Connected");
+        setIsSessionLoading(false);
+      }
+    }
+
+    void checkSupabaseConnection();
+
+    const {
+      data: { subscription }
+    } =
+      supabase?.auth.onAuthStateChange((_event, currentSession) => {
+        setSession(currentSession);
+        setConnectionStatus("Connected");
+        setIsSessionLoading(false);
+      }) ?? { data: { subscription: null } };
+
+    return () => {
+      isMounted = false;
+      subscription?.unsubscribe();
+    };
+  }, []);
+
+  async function handleSignOut() {
+    await supabase?.auth.signOut();
+    setSession(null);
+  }
+
+  if (isSessionLoading) {
+    return (
+      <main className="loading-shell">
+        <span>Loading</span>
+      </main>
+    );
+  }
+
+  if (!session) {
+    return <LoginPage />;
+  }
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
@@ -29,17 +91,23 @@ export function App() {
             <p className="eyebrow">Supabase deployment ready</p>
             <h2>Integration control center</h2>
           </div>
-          <button type="button">
-            <Activity size={18} />
-            Sync now
-          </button>
+          <div className="topbar-actions">
+            <button type="button">
+              <Activity size={18} />
+              Sync now
+            </button>
+            <button className="secondary-action" onClick={handleSignOut} type="button">
+              <LogOut size={18} />
+              Sign out
+            </button>
+          </div>
         </header>
 
         <section className="metric-grid" aria-label="Sync metrics">
           <article>
             <Database size={20} />
             <span>Supabase API</span>
-            <strong>Edge Function</strong>
+            <strong>{connectionStatus}</strong>
           </article>
           <article>
             <ShieldCheck size={20} />
@@ -71,4 +139,3 @@ export function App() {
     </main>
   );
 }
-
