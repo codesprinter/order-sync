@@ -55,7 +55,7 @@ export function LoginPage() {
               <Mail size={18} />
               <input
                 autoComplete="email"
-                disabled={!isSupabaseConfigured || isSubmitting}
+                disabled={isSubmitting}
                 onChange={(event) => setEmail(event.target.value)}
                 required
                 type="email"
@@ -70,7 +70,7 @@ export function LoginPage() {
               <Lock size={18} />
               <input
                 autoComplete="current-password"
-                disabled={!isSupabaseConfigured || isSubmitting}
+                disabled={isSubmitting}
                 onChange={(event) => setPassword(event.target.value)}
                 required
                 type="password"
