@@ -42,13 +42,48 @@ Deno.serve(async (request) => {
     const correlationId =
       request.headers.get("x-correlation-id") ?? crypto.randomUUID();
 
-    // Replace this with inserts/upserts once Account and Order table structures are finalized.
     const { error } = await supabase.from("integration_events").insert({
       source: "salesforce",
       event_type: "order.sync.requested",
       correlation_id: correlationId,
       payload: body
     });
+
+    if (error) {
+      return json({ error: error.message, correlationId }, 500);
+    }
+
+    return json({ accepted: true, correlationId }, 202);
+  }
+
+  if (request.method === "POST" && url.pathname.endsWith("/accounts/sync")) {
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return json({ error: "Invalid JSON body" }, 400);
+    }
+
+    const { salesforceId } = body as Record<string, string>;
+    if (!salesforceId) {
+      return json({ error: "salesforceId is required" }, 422);
+    }
+
+    const correlationId =
+      request.headers.get("x-correlation-id") ?? crypto.randomUUID();
+
+    const { error } = await supabase.from("accounts").upsert(
+      {
+        salesforce_id:      salesforceId,
+        name:               (body.name as string) ?? null,
+        phone:              (body.phone as string) ?? null,
+        email:              (body.email as string) ?? null,
+        billing_address:    (body.billingAddress as string) ?? null,
+        billing_city:       (body.billingCity as string) ?? null,
+        billing_country:    (body.billingCountry as string) ?? null,
+        created_date:       (body.createdDate as string) ?? null,
+        last_modified_date: (body.lastModifiedDate as string) ?? null
+      },
+      { onConflict: "salesforce_id" }
+    );
 
     if (error) {
       return json({ error: error.message, correlationId }, 500);

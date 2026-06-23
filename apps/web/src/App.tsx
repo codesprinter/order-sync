@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Activity, Database, Link2, LogOut, ShieldCheck } from "lucide-react";
 import { SYNC_STATUSES } from "@order-sync/shared";
+import { AccountsPage } from "./components/AccountsPage";
 import { LoginPage } from "./components/LoginPage";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+
+type View = "dashboard" | "accounts";
 
 const statusRows = SYNC_STATUSES.map((status, index) => ({
   id: status,
@@ -17,6 +20,7 @@ export function App() {
   );
   const [session, setSession] = useState<Session | null>(null);
   const [isSessionLoading, setIsSessionLoading] = useState(isSupabaseConfigured);
+  const [currentView, setCurrentView] = useState<View>("dashboard");
 
   useEffect(() => {
     let isMounted = true;
@@ -78,13 +82,28 @@ export function App() {
           <h1>Salesforce order operations</h1>
         </div>
         <nav aria-label="Main navigation">
-          <a href="#dashboard" className="active">Dashboard</a>
+          <a
+            className={currentView === "dashboard" ? "active" : ""}
+            href="#dashboard"
+            onClick={(e) => { e.preventDefault(); setCurrentView("dashboard"); }}
+          >
+            Dashboard
+          </a>
           <a href="#orders">Orders</a>
-          <a href="#accounts">Accounts</a>
+          <a
+            className={currentView === "accounts" ? "active" : ""}
+            href="#accounts"
+            onClick={(e) => { e.preventDefault(); setCurrentView("accounts"); }}
+          >
+            Accounts
+          </a>
           <a href="#settings">Settings</a>
         </nav>
       </aside>
 
+      {currentView === "accounts" ? (
+        <AccountsPage />
+      ) : (
       <section className="workspace" id="dashboard">
         <header className="topbar">
           <div>
@@ -136,6 +155,7 @@ export function App() {
           </div>
         </section>
       </section>
+      )}
     </main>
   );
 }
